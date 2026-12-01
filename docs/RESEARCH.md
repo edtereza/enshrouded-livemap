@@ -496,6 +496,34 @@ MIT client map github.com/nicolasferreiraxn/Enshrouded-Interactive-Map (live.rs,
   hook (game thread), reads whole component columns per chunk with guarded reads and keeps
   chests and switches in livemap/objects.json (/objects), creatures live (/creatures).
 
+## December compatibility (1 Dec 2026)
+
+Offline analysis of installed Steam server build 27054986 and client build 27054636,
+SVN 1313305. PE identities: server timestamp 1796113531 / image 0x1dfd000;
+client timestamp 1796113525 / image 0x2a7a000. Both pass `livemap_selftest`.
+
+- Player slots remain manager+0x1e0, stride 0x148; state/entity/name offsets remain
+  +0x0a/+0x18/+0x20. Movement's entity-ID table is now world+0x838 (was +0x830).
+  The scanner also verifies the new entity-ID accessor instructions.
+- Server hook RVAs: player table 0x7c91d0, movement 0x9685a, time 0x97b3d2,
+  registry 0x682360, interaction 0xa7082, bases 0xf0310, chat 0x9264d0,
+  death 0x53290, join call 0x7ca3d2.
+- Client hook RVAs: player table 0xe821f0, movement 0x285fca, time 0xee1c12,
+  registry 0x9e8ef0, interaction 0x2aaf72, bases 0x3324b0, chat 0xe8db80,
+  death 0x237a90, join call 0xe833f2. The `add_buildzones_server` descriptor
+  points to 0x3323b0; 0x331ea0 is its client twin and must not be used.
+- Accepted interaction: event in rcx, offer pointer at rsp+0x38, system parameter
+  at rbp+0x7410, offer accessor at rbp-0x10. The previous rdi event / rsp+0x48
+  record / rbp+0x7450 system layout is no longer valid. The entity record is
+  resolved using the same read-only lookup called by the game at hook-0x749:
+  server 0x652070, client 0x9b8d10. Both call opcode and lookup prologue are checked.
+- Reflected sizes and field offsets of transforms, loot/interaction components,
+  creature components, tombstone components and PlayerDeath match SVN 1287369.
+  The EntityGrid registration remains world+0x1f8; archetype component sizes remain
+  at +0xa84. New ore and live knowledge hooks remain disabled as on November builds.
+- These are offline executable/reflection checks and synthetic interaction-frame
+  tests, not a live connected-player gameplay test.
+
 ## 22. Where loot comes from (24 Oct 2026)
 
 Offline, from the unpacked server data (tools/build_drops.py; judged against the drop table of the

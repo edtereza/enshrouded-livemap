@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.28)
-project(enshrouded_livemap VERSION 1.13.0 LANGUAGES CXX ASM_MASM RC)
+project(enshrouded_livemap VERSION 1.13.1 LANGUAGES CXX ASM_MASM RC)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -28,7 +28,7 @@ FetchContent_Declare(zlib
 FetchContent_MakeAvailable(zlib)
 
 add_library(livemap_core STATIC src/scan.cpp src/finds.cpp src/link.cpp src/text.cpp src/bases.cpp src/a2s.cpp src/discovered.cpp src/explored.cpp
-    src/memory.cpp src/names.cpp src/deaths.cpp src/objects.cpp)
+    src/memory.cpp src/names.cpp src/deaths.cpp src/objects.cpp src/interaction.cpp)
 target_include_directories(livemap_core PUBLIC src)
 
 # The DLL is named iphlpapi.dll because the server loads it in place of the real one.
@@ -55,7 +55,7 @@ foreach(target iphlpapi livemap)
 endforeach()
 
 enable_testing()
-foreach(test finds link text bases a2s discovered explored names deaths objects updates tombstones)
+foreach(test finds link text bases a2s discovered explored names deaths objects updates tombstones interaction)
     add_executable(${test}_test tests/${test}_test.cpp)
     target_link_libraries(${test}_test PRIVATE livemap_core)
     add_test(NAME ${test} COMMAND ${test}_test)

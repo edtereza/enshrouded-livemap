@@ -1,4 +1,4 @@
-Enshrouded Live Map 1.13.0
+Enshrouded Live Map 1.13.1
 =========================
 
 SHROUDTOPIA PACKAGES (CLIENT AND SERVER)
@@ -20,12 +20,13 @@ ALTERNATIVE LOADING
 The standalone iphlpapi.dll and EnshroudedWithLivemap.exe are available in the GitHub Actions artifact.
 For this method, copy ONLY livemap/ from a ZIP, without its Shroudtopia DLLs/configuration.
 
-ALTERNATIVE LOCAL GAME (Windows Steam build 26430625, SVN 1287369)
+ALTERNATIVE LOCAL GAME (Windows Steam builds 26430625 and 27054636)
 Copy iphlpapi.dll, EnshroudedWithLivemap.exe and the livemap folder next to enshrouded.exe.
 Keep Steam running, then start the game through EnshroudedWithLivemap.exe and enter a local
 world or host a session. Open http://localhost:15680/ (or the Port from livemap.ini).
 Fresh local installations bind to 127.0.0.1 and disable public-IP lookup and chat announcements.
-Local-world player positioning has been checked in a running Windows game on this build.
+Local-world player positioning was checked live on build 26430625. Build 27054636
+(SVN 1313305) passes offline hook/layout checks; live gameplay validation remains pending.
 It reads the world hosted by this game process. Joining someone else's server requires
 that server's Livemap for authoritative server data.
 Flame-level querying through A2S is available in dedicated-server mode.
@@ -36,8 +37,9 @@ with names and walking direction, in-game time, weather, the game's map markers,
 Altars you built, and the ore
 veins and chests your group finds. Players install nothing; they open a link in the browser.
 
-Recognized Steam server builds: 25988414, 26083076 and 26430253 (Enshrouded 1.0.1.2,
-SVN 1287369). On build 26430253, ore finds and live updates to discovered places are
+Recognized Steam server builds: 25988414, 26083076, 26430253 and 27054986.
+Build 27054986 (SVN 1313305) passes offline hook/layout checks.
+On builds 26430253 and 27054986, ore finds and live updates to discovered places are
 unavailable. Existing records can still be loaded and explored area still updates.
 On other builds the mod stays inactive and livemap.log says "unknown server build".
 

@@ -22,6 +22,7 @@
 #include "text.h"
 
 #include "items_generated.h"
+#include "interaction.h"
 
 namespace livemap::world {
 
@@ -59,6 +60,8 @@ std::atomic<uintptr_t> g_weather_system{0};
 SafetyHookMid g_player_table_hook;
 SafetyHookMid g_movement_hook;
 uintptr_t g_movement_entity_table_offset = 0x828;  // set before installing the movement hook
+using InteractionEntityLookup = uintptr_t (*)(uintptr_t system, uint32_t entity);
+InteractionEntityLookup g_interaction_entity_lookup = nullptr;
 bool g_local_game = false;
 uint64_t g_local_positions_ms = 0;
 SafetyHookMid g_daytime_hook;
@@ -383,19 +386,17 @@ std::string interacting_player(uint32_t guest) {
 }
 
 void on_chest(SafetyHookContext& ctx) {
-    uintptr_t event = ctx.rdi, offer = 0, record = 0, system = 0, accessor = 0;
-    uint32_t entity = 0, guest = 0, verb = 0;
-    uint16_t offer_index = 0;
-    if (!read_u32(event + 0xc, entity) || !read_u32(event + 8, guest) || !read_ptr(ctx.rsp + 0x38, offer) ||
-        !read_u32(offer + 0x10, verb) || !read_ptr(ctx.rsp + 0x48, record) || !read_ptr(ctx.rbp + 0x7450, system) ||
-        !read_ptr(ctx.rbp + 0x38, accessor) || !read_u16(accessor, offer_index)) {
-        return;
-    }
+    Interaction interaction;
+    const bool december = g_interaction_entity_lookup != nullptr;
+    if (!read_interaction(december ? ctx.rcx : ctx.rdi, ctx.rsp, ctx.rbp, december, interaction)) return;
+    auto [entity, guest, verb, offer_index, record, system] = interaction;
     bool chest_like = verb == kVerbOpen || verb == kVerbLocked;
     if (g_interaction_logs.fetch_add(1, std::memory_order_relaxed) < 300 || chest_like) {
         log("INTERACT entity %u guest %u verb %u offer-type %u%s", entity, guest, verb, offer_index, chest_like ? " (chest-like)" : "");
     }
-    if (!chest_like || record == 0) return;
+    if (!chest_like) return;
+    if (g_interaction_entity_lookup && system && entity) record = g_interaction_entity_lookup(system, entity);
+    if (!record) return;
     resolve_types(system, offer_index, record);
     int rl = -1;
     double x = 0, y = 0, z = 0;
@@ -766,6 +767,7 @@ bool install(const Targets& t, std::string& error) {
     g_legacy_knowledge.store(t.legacy_knowledge_map);
     g_local_game = t.local_game;
     g_movement_entity_table_offset = t.movement_entity_table_offset;
+    g_interaction_entity_lookup = reinterpret_cast<InteractionEntityLookup>(t.interaction_entity_lookup);
     if (create(g_player_table_hook, t.player_table, on_player_table, "player_table", error) &&
         create(g_movement_hook, t.movement, on_movement, "movement", error) &&
         create(g_daytime_hook, t.daytime, on_daytime, "daytime", error) &&

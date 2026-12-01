@@ -10,7 +10,7 @@ localized lore markers and support for local worlds.
 
 Repository: [edtereza/enshrouded-livemap](https://github.com/edtereza/enshrouded-livemap)
 
-Current version: **1.13.0**. See the [changelog](CHANGELOG.md).
+Current version: **1.13.1**. See the [changelog](CHANGELOG.md).
 
 ## Human and AI contributions
 
@@ -67,14 +67,17 @@ The executable build is checked at startup. The current source recognizes the fo
 
 | Mode | Executable | Recognized Steam builds |
 | --- | --- | --- |
-| Dedicated server | `enshrouded_server.exe` | `25988414`, `26083076`, `26430253` |
-| Local world or player-hosted session | `enshrouded.exe` | `26430625` |
+| Dedicated server | `enshrouded_server.exe` | `25988414`, `26083076`, `26430253`, `27054986` |
+| Local world or player-hosted session | `enshrouded.exe` | `26430625`, `27054636` |
 
 Dedicated-server build `26430253` and client build `26430625` correspond to
 SVN `1287369`. Local-world player positioning has been checked in a running Windows game.
 Dedicated-server startup and HTTP responses have also been checked.
+December server build `27054986` and client build `27054636` (SVN `1313305`)
+pass the offline hook/layout checks against the installed executables. Their new
+interaction frame has regression coverage; gameplay on these builds still requires live validation.
 
-On the November builds, new ore-find detection and live updates to discovered-place knowledge
+On the November and December builds, new ore-find detection and live updates to discovered-place knowledge
 are unavailable. Saved records remain readable, and explored areas update from player movement.
 In those builds the discovery filter falls back to explored areas. Tooltips explicitly say
 `Area explored by`, covering 300 m around player paths; that does not confirm an item was

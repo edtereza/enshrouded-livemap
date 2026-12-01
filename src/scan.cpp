@@ -20,12 +20,15 @@ struct Build {
     const char* label;
     bool november_layout = false;
     bool local_game = false;
+    bool december_layout = false;
 };
 constexpr Build kBuilds[] = {
     {1792148062, 0x1dcf000, "25988414"},  // 16 Oct 2026, Game Version SVN 1269579
     {1792507668, 0x1dd1000, "26083076"},  // 20 Oct 2026, Game Version SVN 1273043
     {1793791038, 0x1dde000, "26430253", true},  // 4 Nov 2026, Game Version SVN 1287369
     {1793791052, 0x2a3f000, "26430625", true, true},  // client SVN 1287369
+    {1796113531, 0x1dfd000, "27054986", true, false, true},  // server SVN 1313305
+    {1796113525, 0x2a7a000, "27054636", true, true, true},   // client SVN 1313305
 };
 
 struct Pattern {
@@ -66,6 +69,26 @@ constexpr uint8_t kDaytime1287369[] = {
 constexpr uint8_t kDaytimeClient1287369[] = {
     0x8b, 0xcf, 0xe8, 0x29, 0xeb, 0xfc, 0xff, 0x48, 0x8b, 0xd0, 0x48, 0x8b, 0xcf, 0xe8,
     0x6e, 0x94, 0xfc, 0xff, 0x48, 0x89, 0x47, 0x48, 0x49, 0x3b, 0x07, 0x7c, 0x09, 0x49,
+};
+constexpr uint8_t kDaytime1313305[] = {
+    0x8b, 0xcf, 0xe8, 0x59, 0xd9, 0xfc, 0xff, 0x48, 0x8b, 0xd0, 0x48, 0x8b, 0xcf, 0xe8,
+    0x8e, 0x82, 0xfc, 0xff, 0x48, 0x89, 0x47, 0x48, 0x49, 0x3b, 0x07, 0x7c, 0x09, 0x49,
+};
+constexpr uint8_t kDaytimeClient1313305[] = {
+    0x8b, 0xcf, 0xe8, 0xb9, 0xe6, 0xfc, 0xff, 0x48, 0x8b, 0xd0, 0x48, 0x8b, 0xcf, 0xe8,
+    0xee, 0x8f, 0xfc, 0xff, 0x48, 0x89, 0x47, 0x48, 0x49, 0x3b, 0x07, 0x7c, 0x09, 0x49,
+};
+constexpr uint8_t kChest1313305[] = {
+    0x8b, 0x47, 0x24, 0x89, 0x41, 0x10, 0x48, 0x8b, 0x74, 0x24, 0x30,
+    0x4c, 0x8b, 0x4c, 0x24, 0x48, 0x44, 0x8b, 0x85, 0x18, 0x74, 0x00, 0x00,
+};
+constexpr uint8_t kEntityLookup1313305[] = {
+    0x40, 0x53, 0x48, 0x83, 0xec, 0x20, 0x48, 0x8b, 0x01, 0x89, 0x54, 0x24, 0x38,
+    0x48, 0x8d, 0x54, 0x24, 0x38, 0x48, 0x8b, 0x58, 0x30, 0x48, 0x8d, 0x8b, 0x48, 0x01, 0x00, 0x00,
+};
+constexpr uint8_t kMovementEntity1313305[] = {
+    0x8d, 0x50, 0xff, 0x48, 0x8b, 0x01, 0x48, 0x03, 0xd2,
+    0x48, 0x8b, 0x88, 0x38, 0x08, 0x00, 0x00, 0x8b, 0x04, 0xd1, 0x41, 0x89, 0x00,
 };
 
 // add_buildzones_server (FUN_1400e90e0 / FUN_1400e9f90): the loop head that copies the transform
@@ -165,7 +188,7 @@ bool find_targets(const uint8_t* base, Targets& out, std::string& error) {
     }
     out.build = build->label;
     out.local_game = build->local_game;
-    out.movement_entity_table_offset = build->november_layout ? 0x830 : 0x828;
+    out.movement_entity_table_offset = build->december_layout ? 0x838 : build->november_layout ? 0x830 : 0x828;
     out.legacy_knowledge_map = !build->november_layout;
     const IMAGE_SECTION_HEADER* text = nullptr;
     auto sec = IMAGE_FIRST_SECTION(nt);
@@ -181,7 +204,8 @@ bool find_targets(const uint8_t* base, Targets& out, std::string& error) {
     const Pattern patterns[] = {
         {"player_table", build->november_layout ? std::span<const uint8_t>(kPlayerTable1287369) : kPlayerTable, 0},
         {"movement", kMovement, 0x25},
-        {"daytime", build->local_game ? std::span<const uint8_t>(kDaytimeClient1287369) :
+        {"daytime", build->december_layout ? (build->local_game ? std::span<const uint8_t>(kDaytimeClient1313305) : kDaytime1313305) :
+                    build->local_game ? std::span<const uint8_t>(kDaytimeClient1287369) :
                     build->november_layout ? std::span<const uint8_t>(kDaytime1287369) : kDaytime, 0x12},
         {"registry", kRegistry, 0},
     };
@@ -199,15 +223,33 @@ bool find_targets(const uint8_t* base, Targets& out, std::string& error) {
     }
     // Optional sites: missing ones leave their feature off, the rest keeps working.
     int count = 0;
+    if (build->december_layout && !find_unique(code, size, Pattern{"movement entity layout", kMovementEntity1313305, 0}, count)) {
+        error = "movement entity layout not recognised, not hooking";
+        return false;
+    }
     // SVN 1287369 generates material loot in a helper with a different register context.
     out.mining = build->november_layout ? 0 : find_unique(code, size, Pattern{"mining", kMining, 0x16}, count);
-    out.chest = find_unique(code, size, Pattern{"chest", kChest, 0xb}, count);
+    out.chest = build->december_layout ? find_unique(code, size, Pattern{"chest", kChest1313305, 6}, count) :
+                                       find_unique(code, size, Pattern{"chest", kChest, 0xb}, count);
+    if (build->december_layout && out.chest) {
+        // Verified call at interaction-system entry +0x139, before any component
+        // mutation. Validate both the call and its target before invoking it.
+        const uintptr_t call = out.chest - 0x749;
+        if (call >= reinterpret_cast<uintptr_t>(code) && *reinterpret_cast<const uint8_t*>(call) == 0xe8) {
+            const uintptr_t lookup = call_target(call);
+            if (lookup >= reinterpret_cast<uintptr_t>(code) && lookup + sizeof kEntityLookup1313305 <= reinterpret_cast<uintptr_t>(code + size) &&
+                std::memcmp(reinterpret_cast<const void*>(lookup), kEntityLookup1313305, sizeof kEntityLookup1313305) == 0)
+                out.interaction_entity_lookup = lookup;
+        }
+        if (!out.interaction_entity_lookup) out.chest = 0;
+    }
     out.chat_post = find_unique(code, size, Pattern{"chat_post", kChatPost, 0}, count);
     out.bases = find_unique(code, size, Pattern{"bases", kBasesLoop, 0}, count);
     if (build->local_game) {
-        // add_buildzones_server descriptor points at 0x32e600. The client twin
+        // add_buildzones_server descriptor points at 0x32e600 (November),
+        // 0x3323b0 (December). The client twin
         // has the same loop bytes, so accept only the verified server-side site.
-        const uintptr_t expected = reinterpret_cast<uintptr_t>(base) + 0x32e700;
+        const uintptr_t expected = reinterpret_cast<uintptr_t>(base) + (build->december_layout ? 0x3324b0 : 0x32e700);
         out.bases = expected + sizeof kBasesLoop <= reinterpret_cast<uintptr_t>(code + size) &&
                     expected >= reinterpret_cast<uintptr_t>(code) &&
                     std::memcmp(reinterpret_cast<const void*>(expected), kBasesLoop, sizeof kBasesLoop) == 0 ? expected : 0;

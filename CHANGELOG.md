@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.13.1 (2026-12-01)
+
+- Support dedicated-server build 27054986 and local Steam game build 27054636 (SVN 1313305).
+- Update time signatures, movement entity-table offset and the local hosted-world base hook.
+- Decode the new accepted-interaction frame and verify the game's read-only entity lookup before using it for chest opening attribution.
+- Extend offline executable checks and add regression tests for legacy and December interaction frames. Both installed executables pass offline validation; live gameplay validation remains pending.
+
 ## 1.13.0 (2026-11-22)
 - Display real player tombstones using their template/family and live inventory/removal state.
 - Remove confirmed collected markers while preserving unobserved last-known positions.

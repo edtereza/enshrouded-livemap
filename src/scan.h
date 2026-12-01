@@ -24,6 +24,9 @@ struct Targets {
     // InteractionOfferRuntime, [rsp+0x48] = its entity record, [rbp+0x7450] = the system,
     // [rbp+0x38] = pointer to the InteractionOfferRuntime type index.
     uintptr_t chest = 0;
+    // SVN 1313305: accepted event is in rcx; resolve its entity through the
+    // same read-only lookup called by the interaction system.
+    uintptr_t interaction_entity_lookup = 0;
     // Optional: FUN_140908ce0(out, chat, type, {text, length}*, locaTag1, locaTag2, playerHandle,
     // accountIdHash, {value, has}*): queues one chat line for every connected client. The
     // server uses it for join/leave lines (type 4 with a loca tag). chat = manager + 0x60.
