@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.13.3 (2026-12-01)
+
+- Remove player tombstone markers, their configuration, collection and persistence. Existing object files remain readable; legacy tombstone entries are ignored.
+- Keep player death counts and all other map objects unchanged.
+
 ## 1.13.2 (2026-12-01)
 
 - Move the service-registry hook after its complete prologue so another mod's entry detour does not prevent Livemap initialization.

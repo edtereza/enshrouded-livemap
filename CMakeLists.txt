@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.28)
-project(enshrouded_livemap VERSION 1.13.2 LANGUAGES CXX ASM_MASM RC)
+project(enshrouded_livemap VERSION 1.13.3 LANGUAGES CXX ASM_MASM RC)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -59,7 +59,7 @@ add_executable(registry_hook_test tests/registry_hook_test.cpp tests/registry_fi
 target_link_libraries(registry_hook_test PRIVATE safetyhook::safetyhook)
 target_compile_definitions(registry_hook_test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 add_test(NAME registry_hook COMMAND registry_hook_test)
-foreach(test finds link text bases a2s discovered explored names deaths objects updates tombstones interaction)
+foreach(test finds link text bases a2s discovered explored names deaths objects updates interaction)
     add_executable(${test}_test tests/${test}_test.cpp)
     target_link_libraries(${test}_test PRIVATE livemap_core)
     add_test(NAME ${test} COMMAND ${test}_test)
@@ -68,10 +68,6 @@ endforeach()
 add_executable(scene_player_test tests/scene_player_test.cpp src/scene.cpp src/log.cpp)
 target_link_libraries(scene_player_test PRIVATE livemap_core)
 add_test(NAME scene_player COMMAND scene_player_test)
-
-add_executable(scene_tombstone_test tests/scene_tombstone_test.cpp src/scene.cpp src/log.cpp)
-target_link_libraries(scene_tombstone_test PRIVATE livemap_core)
-add_test(NAME scene_tombstone COMMAND scene_tombstone_test)
 
 # Offline compatibility check against an executable on disk.
 add_executable(livemap_selftest tools/selftest.cpp)

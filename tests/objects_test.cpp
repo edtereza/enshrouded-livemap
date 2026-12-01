@@ -79,6 +79,9 @@ int main() {
     EXPECT(s.creatures_version() == c2);  // still none: no new version
 
     Store bad;
+    Store legacy;
+    EXPECT(legacy.from_json("{\"chests\":[],\"switches\":[],\"tombstones\":[{\"x\":100,\"z\":200}]}"));
+    EXPECT(legacy.objects_json().find("tombstones") == std::string::npos);
     EXPECT(!bad.from_json("garbage"));
     EXPECT(!bad.from_json("{\"version\":1,\"chests\":[{\"id\":1,\"x\":5,\"z\":5}],\"switches\":[]}"));  // no template
     EXPECT(bad.chests() == 0);
