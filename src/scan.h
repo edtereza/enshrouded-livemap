@@ -15,6 +15,7 @@ struct Targets {
     uintptr_t daytime = 0;
     // FUN_140675e10(registry, {name ptr, length}*, object, ...): the server registers its
     // services by name at world start ("WeatherSystem", "g38_daytime::Daytime", ...).
+    // Hook after its 16-byte prologue to coexist with entry detours from other mods.
     uintptr_t registry = 0;
     // Optional: FUN_140223520 (voxel dig -> loot per material), at the store of the loot entry:
     // ebp = item id, r15d = amount, rbx = material index, rdi = mining context (entity id +0x14c).

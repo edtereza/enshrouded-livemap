@@ -498,6 +498,14 @@ MIT client map github.com/nicolasferreiraxn/Enshrouded-Interactive-Map (live.rs,
 
 ## December compatibility (1 Dec 2026)
 
+Version 1.13.2 hooks the registry at entry+0x10, after all prologue instructions.
+The service arguments rcx/rdx/r8/r9 are unchanged there. Matching the internal
+body avoids a startup-order conflict when another mod detours the function entry.
+The December registry hook RVAs below are therefore 0x682370 (server) and
+0x9e8f00 (client) from 1.13.2 onward. The offline self-test also checks a copied
+image with the entry replaced by a jump and rejects a damaged body. A native
+fixture exercises simultaneous entry/body hooks in both installation orders.
+
 Offline analysis of installed Steam server build 27054986 and client build 27054636,
 SVN 1313305. PE identities: server timestamp 1796113531 / image 0x1dfd000;
 client timestamp 1796113525 / image 0x2a7a000. Both pass `livemap_selftest`.

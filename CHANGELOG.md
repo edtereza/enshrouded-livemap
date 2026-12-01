@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.13.2 (2026-12-01)
+
+- Move the service-registry hook after its complete prologue so another mod's entry detour does not prevent Livemap initialization.
+- Keep exact unique body matching; damaged or ambiguous registry code still prevents installation.
+- Add executable-copy checks for patched entries and native tests for entry/body hooks in both installation orders.
+
 ## 1.13.1 (2026-12-01)
 
 - Support dedicated-server build 27054986 and local Steam game build 27054636 (SVN 1313305).

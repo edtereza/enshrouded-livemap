@@ -1,4 +1,4 @@
-Enshrouded Live Map 1.13.1
+Enshrouded Live Map 1.13.2
 =========================
 
 SHROUDTOPIA PACKAGES (CLIENT AND SERVER)

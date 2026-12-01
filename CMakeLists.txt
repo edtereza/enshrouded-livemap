@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.28)
-project(enshrouded_livemap VERSION 1.13.1 LANGUAGES CXX ASM_MASM RC)
+project(enshrouded_livemap VERSION 1.13.2 LANGUAGES CXX ASM_MASM RC)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -55,6 +55,10 @@ foreach(target iphlpapi livemap)
 endforeach()
 
 enable_testing()
+add_executable(registry_hook_test tests/registry_hook_test.cpp tests/registry_fixture.asm)
+target_link_libraries(registry_hook_test PRIVATE safetyhook::safetyhook)
+target_compile_definitions(registry_hook_test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+add_test(NAME registry_hook COMMAND registry_hook_test)
 foreach(test finds link text bases a2s discovered explored names deaths objects updates tombstones interaction)
     add_executable(${test}_test tests/${test}_test.cpp)
     target_link_libraries(${test}_test PRIVATE livemap_core)

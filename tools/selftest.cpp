@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <vector>
 
 #include "scan.h"
 
@@ -42,7 +43,7 @@ int wmain(int argc, wchar_t** argv) {
         {"player_table", t.player_table, december ? (client ? 0xe821f0ULL : 0x7c91d0ULL) : client ? 0xe627e0ULL : november ? 0x7bed90ULL : october_hotfix ? 0x7b5800ULL : 0x7b34c0ULL},
         {"movement", t.movement, december ? (client ? 0x285fcaULL : 0x9685aULL) : client ? 0x283b2aULL : november ? 0x9581aULL : october_hotfix ? 0x91d2aULL : 0x90e7aULL},
         {"daytime", t.daytime, december ? (client ? 0xee1c12ULL : 0x97b3d2ULL) : client ? 0xec1dc2ULL : november ? 0x969c62ULL : october_hotfix ? 0x95f842ULL : 0x95d1f2ULL},
-        {"registry", t.registry, december ? (client ? 0x9e8ef0ULL : 0x682360ULL) : client ? 0x9e2780ULL : november ? 0x67e720ULL : october_hotfix ? 0x677240ULL : 0x675e10ULL},
+        {"registry", t.registry, december ? (client ? 0x9e8f00ULL : 0x682370ULL) : client ? 0x9e2790ULL : november ? 0x67e730ULL : october_hotfix ? 0x677250ULL : 0x675e20ULL},
         {"mining", t.mining, november ? 0 : october_hotfix ? 0x2245a8ULL : 0x2236f8ULL},
         {"chest", t.chest, december ? (client ? 0x2aaf72ULL : 0xa7082ULL) : client ? 0x2a831aULL : november ? 0xa578aULL : october_hotfix ? 0xa1afaULL : 0xa0c4aULL},
         {"entity_lookup", t.interaction_entity_lookup, december ? (client ? 0x9b8d10ULL : 0x652070ULL) : 0},
@@ -71,6 +72,28 @@ int wmain(int argc, wchar_t** argv) {
     }
     ok = ok && t.movement_entity_table_offset == (december ? 0x838 : november ? 0x830 : 0x828) &&
          t.legacy_knowledge_map == !november && t.local_game == client;
+    // Reproduce a mod detouring the registry entry in a non-executable image copy.
+    // The body hook must remain discoverable; arbitrary missing body bytes must fail.
+    const auto dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+    const auto nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(base + dos->e_lfanew);
+    std::vector<uint8_t> copy(nt->OptionalHeader.SizeOfImage);
+    std::memcpy(copy.data(), base, nt->OptionalHeader.SizeOfHeaders);
+    const auto sections = IMAGE_FIRST_SECTION(nt);
+    for (WORD i = 0; i < nt->FileHeader.NumberOfSections; ++i) {
+        if (std::memcmp(sections[i].Name, ".text", 5) == 0)
+            std::memcpy(copy.data() + sections[i].VirtualAddress, base + sections[i].VirtualAddress, sections[i].Misc.VirtualSize);
+    }
+    const auto registry_rva = t.registry - reinterpret_cast<uintptr_t>(base);
+    std::memset(copy.data() + registry_rva - 16, 0x90, 16);
+    copy[registry_rva - 16] = 0xe9;
+    livemap::Targets shared;
+    const bool shared_ok = livemap::find_targets(copy.data(), shared, error) &&
+        shared.registry - reinterpret_cast<uintptr_t>(copy.data()) == registry_rva;
+    copy[registry_rva] = 0xcc;
+    livemap::Targets damaged;
+    const bool damaged_ok = !livemap::find_targets(copy.data(), damaged, error);
+    std::printf("registry with entry detour %s; damaged body rejected %s\n", shared_ok ? "OK" : "FAIL", damaged_ok ? "OK" : "FAIL");
+    ok = ok && shared_ok && damaged_ok;
     std::printf(ok ? "OK: all expected hook sites found\n" : "FAIL: unexpected hook or layout\n");
     return ok ? 0 : 1;
 }
