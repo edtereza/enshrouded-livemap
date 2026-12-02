@@ -38,15 +38,11 @@ int main() {
     EXPECT(!u.from_json("not json"));
     EXPECT(u.players() == 0);
     EXPECT(u.from_json("{\"version\":1,\"players\":{}}"));
-    s.set_steam_id("OG Vanilla K", "76561199244298543");
-    const auto account_version = s.version();
-    s.set_steam_id("OG Vanilla K", "76561199244298543");
-    EXPECT(s.version() == account_version);
-    EXPECT(t.from_json(s.to_json()));
-    EXPECT(t.steam_id("OG Vanilla K") == "76561199244298543");
-    EXPECT(t.steam_id("Bro \"Two\"").empty());
-    t.set_steam_id("OG Vanilla K", "../invalid");
-    EXPECT(t.steam_id("OG Vanilla K") == "76561199244298543");
+    Store legacy;
+    EXPECT(legacy.from_json("{\"players\":{\"Alice\":{\"steamId\":\"76561199244298543\",\"online\":true,\"at\":400,\"keys\":[7,9]}}}"));
+    EXPECT(legacy.players() == 1);
+    EXPECT(legacy.to_json().find("\"Alice\":{\"online\":false,\"at\":400,\"keys\":[7,9]}") != std::string::npos);
+    EXPECT(legacy.to_json().find("steamId") == std::string::npos);
     if (failures == 0) std::printf("discovered: all passed\n");
     return failures == 0 ? 0 : 1;
 }

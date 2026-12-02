@@ -1,5 +1,4 @@
 #include "discovered.h"
-#include "text.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -94,7 +93,6 @@ std::string Store::to_json() {
         append_escaped(out, name);
         out += "\":{\"online\":";
         out += p.online ? "true" : "false";
-        if (!p.steam_id.empty()) out += ",\"steamId\":\"" + p.steam_id + "\"";
         out += ",\"at\":" + std::to_string(p.at) + ",\"keys\":[";
         for (size_t i = 0; i < p.keys.size(); ++i) {
             if (i) out += ',';
@@ -124,12 +122,6 @@ bool Store::from_json(const std::string& t) {
         if (end == std::string::npos) return false;
         const std::string body = t.substr(i, end - i);
         Player p;
-        const size_t object = body.find('{');
-        if (object != std::string::npos) {
-            p.steam_id = text::json_string_member(body.substr(object) + "}", "steamId");
-            if (p.steam_id.size() > 20 || p.steam_id.find_first_not_of("0123456789") != std::string::npos)
-                return false;
-        }
         size_t at = body.find("\"at\":");
         if (at != std::string::npos) p.at = std::strtoll(body.c_str() + at + 5, nullptr, 10);
         size_t k = body.find('[');
@@ -153,22 +145,6 @@ bool Store::from_json(const std::string& t) {
     players_ = std::move(loaded);
     ++version_;
     return true;
-}
-
-void Store::set_steam_id(const std::string& name, const std::string& steam_id) {
-    if (name.empty() || steam_id.empty() || steam_id.size() > 20 ||
-        steam_id.find_first_not_of("0123456789") != std::string::npos) return;
-    std::lock_guard lock(mutex_);
-    auto& player = players_[name];
-    if (player.steam_id == steam_id) return;
-    player.steam_id = steam_id;
-    ++version_;
-}
-
-std::string Store::steam_id(const std::string& name) {
-    std::lock_guard lock(mutex_);
-    const auto player = players_.find(name);
-    return player == players_.end() ? std::string{} : player->second.steam_id;
 }
 
 std::vector<std::string> Store::names() {

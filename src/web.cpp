@@ -1,5 +1,4 @@
 #include "web.h"
-#include "guardian_assets.h"
 
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -11,10 +10,7 @@
 #include <cstring>
 #include <string>
 #include <thread>
-#include <io.h>
-#include <limits>
 #include <mutex>
-#include <zlib.h>
 
 #include "link.h"
 #include "log.h"
@@ -29,7 +25,6 @@ constexpr int kMaxClients = 32;
 
 Config g_config;
 std::wstring g_web_dir;
-std::wstring g_guardian_dir;
 std::wstring g_config_dir;
 std::mutex g_title_mutex;
 std::string g_title;
@@ -72,39 +67,6 @@ bool send_response(SOCKET s, const char* status, const char* type, const std::st
                           "Cache-Control: %s\r\n%sConnection: close\r\n\r\n",
                           status, type, length.c_str(), cache, extra);
     return send_all(s, head, static_cast<size_t>(n)) && send_all(s, body.data(), body.size());
-}
-
-std::string request_header(const std::string& request, const char* name) {
-    const std::string prefix = std::string(name) + ":";
-    size_t line = request.find("\r\n");
-    while (line != std::string::npos) {
-        line += 2;
-        const size_t end = request.find("\r\n", line);
-        if (end == std::string::npos || end == line) break;
-        if (_strnicmp(request.c_str() + line, prefix.c_str(), prefix.size()) == 0) {
-            const size_t start = request.find_first_not_of(" \t", line + prefix.size());
-            if (start == std::string::npos || start >= end) return {};
-            const size_t last = request.find_last_not_of(" \t", end - 1);
-            return request.substr(start, last - start + 1);
-        }
-        line = end;
-    }
-    return {};
-}
-
-bool compress_gzip(const std::string& input, std::string& output) {
-    if (input.size() > std::numeric_limits<uInt>::max()) return false;
-    z_stream stream{};
-    if (deflateInit2(&stream, Z_BEST_SPEED, Z_DEFLATED, MAX_WBITS + 16, 8, Z_DEFAULT_STRATEGY) != Z_OK) return false;
-    output.resize(deflateBound(&stream, static_cast<uLong>(input.size())));
-    stream.next_in = reinterpret_cast<Bytef*>(const_cast<char*>(input.data()));
-    stream.avail_in = static_cast<uInt>(input.size());
-    stream.next_out = reinterpret_cast<Bytef*>(output.data());
-    stream.avail_out = static_cast<uInt>(output.size());
-    const int result = deflate(&stream, Z_FINISH);
-    output.resize(stream.total_out);
-    deflateEnd(&stream);
-    return result == Z_STREAM_END;
 }
 
 const char* content_type(const std::string& path) {
@@ -220,91 +182,6 @@ void handle(SOCKET s) {
         send_response(s, "200 OK", "application/json", snapshot_json());
         return;
     }
-    if (path.starts_with("/assets/")) {
-        const std::string rel = path.substr(8);
-        if (!guardian_assets::valid_path(rel)) {
-            send_response(s, "404 Not Found", "text/plain", "Asset unavailable"); return;
-        }
-        std::wstring file = g_guardian_dir + L"guardian\\assets\\";
-        for (char c : rel) file += c == '/' ? L'\\' : static_cast<wchar_t>(c);
-        FILE* f = _wfopen(file.c_str(), L"rb");
-        if (!f) { send_response(s, "404 Not Found", "text/plain", "Asset unavailable"); return; }
-        std::string body;
-        char chunk[65536]; size_t count;
-        while ((count = std::fread(chunk, 1, sizeof chunk, f)) > 0) body.append(chunk, count);
-        const bool ok = !std::ferror(f); std::fclose(f);
-        if (!ok) { send_response(s, "500 Internal Server Error", "text/plain", "Could not read asset"); return; }
-        if (rel.ends_with("/viewer.css")) guardian_assets::rewrite_css(body, rel.substr(0, rel.find('/')), query_param(query, "key"));
-        const char* cache = "private, max-age=31536000, immutable";
-        std::string compressed;
-        if ((rel.ends_with(".js") || rel.ends_with(".css")) && accepts_gzip(req) && compress_gzip(body, compressed))
-            send_response(s, "200 OK", content_type(rel), compressed, cache, "Vary: Accept-Encoding\r\nContent-Encoding: gzip\r\n");
-        else send_response(s, "200 OK", content_type(rel), body, cache, "Vary: Accept-Encoding\r\n");
-        return;
-    }
-    if (path == "/character") {
-        const std::string id = query_param(query, "id");
-        if (id.empty() || id.size() > 20 || id.find_first_not_of("0123456789") != std::string::npos) {
-            send_response(s, "404 Not Found", "text/plain", "Character sheet unavailable");
-            return;
-        }
-        const std::wstring folder = std::wstring(id.begin(), id.end()) + L"\\";
-        std::string body;
-        FILE* f = nullptr;
-        for (const wchar_t* root : {L"guardian\\", L"guardiao-dados\\"}) {
-            for (const wchar_t* name : {L"server_save.html", L"personagem.html"}) {
-                const std::wstring file = g_guardian_dir + root + folder + name;
-                f = _wfopen(file.c_str(), L"rb");
-                if (f) break;
-            }
-            if (f) break;
-        }
-        if (!f) {
-            send_response(s, "404 Not Found", "text/plain", "Character sheet unavailable");
-            return;
-        }
-        BY_HANDLE_FILE_INFORMATION info{};
-        std::string etag;
-        if (GetFileInformationByHandle(reinterpret_cast<HANDLE>(_get_osfhandle(_fileno(f))), &info)) {
-            char tag[160];
-            std::snprintf(tag, sizeof tag, "W/\"%lx-%lx-%lx-%lx-%lx-%lx-%lx\"",
-                          info.dwVolumeSerialNumber, info.nFileIndexHigh, info.nFileIndexLow,
-                          info.ftLastWriteTime.dwHighDateTime, info.ftLastWriteTime.dwLowDateTime,
-                          info.nFileSizeHigh, info.nFileSizeLow);
-            etag = tag;
-        }
-        const std::string headers = "Vary: Accept-Encoding\r\n" + (etag.empty() ? std::string{} : "ETag: " + etag + "\r\n");
-        const char* cache = etag.empty() ? "no-store" : "private, no-cache";
-        if (query_param(query, "check") == "1") {
-            std::fclose(f);
-            send_response(s, "204 No Content", "text/plain", "", "no-store", headers.c_str());
-            return;
-        }
-        const std::string validator = request_header(req, "If-None-Match");
-        if (!etag.empty() && (validator == etag || validator == "*")) {
-            std::fclose(f);
-            send_response(s, "304 Not Modified", "text/html; charset=utf-8", "", cache, headers.c_str());
-            return;
-        }
-        char chunk[65536];
-        size_t n;
-        while ((n = std::fread(chunk, 1, sizeof chunk, f)) > 0) body.append(chunk, n);
-        const bool ok = !std::ferror(f);
-        std::fclose(f);
-        if (!ok) {
-            send_response(s, "500 Internal Server Error", "text/plain", "Could not read character sheet");
-            return;
-        }
-        guardian_assets::rewrite_sheet(body, query_param(query, "key"));
-        std::string compressed;
-        if (accepts_gzip(req) && compress_gzip(body, compressed)) {
-            send_response(s, "200 OK", "text/html; charset=utf-8", compressed, cache,
-                          (headers + "Content-Encoding: gzip\r\n").c_str());
-        } else {
-            send_response(s, "200 OK", "text/html; charset=utf-8", body, cache, headers.c_str());
-        }
-        return;
-    }
     if (path == "/finds") {
         send_response(s, "200 OK", "application/json", world::store().to_json());
         return;
@@ -399,7 +276,6 @@ bool start(const Config& config, const std::wstring& exe_dir, std::string& error
     g_config = config;
     g_config_dir = exe_dir;
     g_web_dir = exe_dir + L"\\livemap\\";
-    g_guardian_dir = exe_dir + L"\\";
     WSADATA wsa;
     if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
         error = "WSAStartup failed";

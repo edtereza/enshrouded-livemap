@@ -11,7 +11,7 @@ void log_open(const std::wstring& dir, bool enabled);
 // printf-style line with a UTC timestamp. Thread-safe.
 void log(const char* fmt, ...);
 
-// Atomic console block, independent of Log=. Plain lines suit the Guardian-style banner.
+// Atomic console block, independent of Log=. Plain lines suit the startup banner.
 void console(const std::vector<std::string>& lines, bool boxed = true);
 
 }  // namespace livemap

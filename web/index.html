@@ -20,10 +20,6 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
     font: 500 15px/1.35 var(--serif); -webkit-font-smoothing: antialiased; }
-  #characterDialog { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none;
-    padding: 42px 0 0; margin: 0; border: 0; background: var(--bg); }
-  #closeCharacter { position: absolute; top: 7px; right: 12px; }
-  #characterFrame { width: 100%; height: 100%; border: 0; background: white; }
   #map { position: absolute; inset: 0; background: #15111d; }
   /* The game's map vignette: the edges fall off into the dark. Own layer, so panning never repaints it. */
   #map::after { content: ""; position: absolute; inset: 0; z-index: 450; pointer-events: none; will-change: transform;
@@ -62,10 +58,6 @@
   .card.dragging { box-shadow: 0 26px 54px rgba(0, 0, 0, 0.65); }
   #players { max-width: 330px; min-width: 200px; }
   #players .name { min-width: 0; overflow-wrap: anywhere; }
-  #players button.dot { position: relative; padding: 0; margin: 0; border: 0; border-radius: 0; cursor: pointer; }
-  #players button.dot::after { content: ""; position: absolute; inset: -6px; }
-  #players button.dot:disabled { cursor: default; }
-  #players button.dot:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 4px; }
   #players li.offline { color: var(--muted); cursor: default; }
   #players li.offline .dot { background: var(--muted); opacity: 0.5; }
   #players .offline-status { grid-column: 3 / 5; color: var(--muted); font-size: 13px; }
@@ -219,11 +211,6 @@
 </head>
 <body>
 <div id="map"></div>
-<dialog id="characterDialog" aria-label="Ficha do personagem">
-  <button type="button" id="closeCharacter" aria-label="Fechar ficha">Fechar ×</button>
-  <p id="characterLoading" role="status" hidden>Loading character sheet…</p>
-  <iframe id="characterFrame" title="Ficha do personagem" sandbox="allow-scripts allow-downloads"></iframe>
-</dialog>
 <div id="left">
 
   <div id="search" class="card"><input id="searchBox" type="search" placeholder="Find a place, player or item…" autocomplete="off"
@@ -268,8 +255,7 @@
     "Language":"Idioma", "Markers":"Marcadores", "all / none":"todos / nenhum",
     "Time":"Horário", "In game":"No jogo", "Real time":"Hora real", "Weather":"Clima", "Flame level":"Nível da Chama",
     "Players online":"Jogadores online", "Players offline":"Jogadores offline", "Player":"Jogador", "Players":"Jogadores",
-    "No players recorded":"Nenhum jogador registrado", "Character sheet unavailable":"Ficha do personagem indisponível",
-    "Loading character sheet…":"Carregando ficha do personagem…",
+    "No players recorded":"Nenhum jogador registrado",
     "Connecting…":"Conectando…", "connecting…":"conectando…", "No one online":"Ninguém online",
     "No offline players":"Nenhum jogador offline", "live":"ao vivo", "connection lost, retrying…":"conexão perdida, tentando novamente…",
     "Find a place, player or item…":"Buscar local, jogador ou item…", "Find a place, region or player":"Buscar local, região ou jogador",
@@ -302,8 +288,8 @@
     "Quest hint areas":"Áreas de pistas de missões", "Gold chests":"Baús de ouro", "Silver chests":"Baús de prata",
     "Wooden chests":"Baús de madeira", "Sarcophagi":"Sarcófagos", "Treasure fishing spots":"Pontos de pesca de tesouros",
     "Looted chests":"Baús saqueados", "Flame Altars":"Altares da Chama", "Locks":"Fechaduras", "Switches":"Interruptores",
-    "Barriers":"Barreiras", "Character sheet":"Ficha do personagem", "Open character sheet":"Abrir ficha do personagem",
-    "Close character sheet":"Fechar ficha", "Text unavailable.":"Texto indisponível.", "Notes and lore":"Bilhetes e lore",
+    "Barriers":"Barreiras",
+    "Text unavailable.":"Texto indisponível.", "Notes and lore":"Bilhetes e lore",
     "Opened by ":"Aberto por ", "Unknown player":"Jogador desconhecido", "Looted":"Saqueado", "Still full":"Ainda cheio",
     "Discovered by ":"Descoberto por ", "Area explored by ":"Área explorada por ", "Not discovered yet":"Ainda não descoberto",
     "Observed on ":"Observado em ", "Opened":"Aberto", "In a base: does not refill":"Dentro de uma base: não reabastece",
@@ -337,7 +323,7 @@
     }
   }
   document.documentElement.lang = language;
-  for (const selector of ["#left", "#clock", "#players h2", "#calib", "#calibToggle", "#status", "#characterDialog"])
+  for (const selector of ["#left", "#clock", "#players h2", "#calib", "#calibToggle", "#status"])
     translateUi(document.querySelector(selector));
   const key = new URLSearchParams(location.search).get("key") || "";
   const q = key ? "?key=" + encodeURIComponent(key) : "";
@@ -2131,65 +2117,6 @@
   // corner, so it stays put when the window changes size. The browser remembers each panel's place
   // (livemap.pos.<id>); a double-click on the title puts it back. Phones keep the fixed layout.
   const wide = matchMedia("(min-width: 601px)");
-  const characterDialog = document.getElementById("characterDialog");
-  const characterFrame = document.getElementById("characterFrame");
-  const characterLoading = document.getElementById("characterLoading");
-  characterDialog.addEventListener("close", () => {
-    characterFrame.removeAttribute("src");
-    characterFrame.hidden = true;
-    characterLoading.hidden = true;
-  });
-  characterFrame.onload = () => {
-    if (!characterDialog.open) return;
-    characterFrame.hidden = false;
-    characterLoading.hidden = true;
-  };
-  document.getElementById("closeCharacter").onclick = () => characterDialog.close();
-  const sheetAvailability = new Map();
-  function characterUrl(id) {
-    return "character?id=" + encodeURIComponent(id) + (key ? "&key=" + encodeURIComponent(key) : "");
-  }
-  function updateSheetButton(button, name, state) {
-    const id = state.playerHistory?.players?.[name]?.steamId || "";
-    if (button.dataset.steamId !== id) {
-      button.dataset.steamId = id;
-      button.disabled = true;
-    }
-    button.setAttribute("aria-label", t(button.disabled ? "Character sheet unavailable" : "Open character sheet") + " — " + name);
-    button.title = t(button.disabled ? "Character sheet unavailable" : "Open character sheet");
-    if (!id) return;
-    let entry = sheetAvailability.get(id);
-    if (!entry || Date.now() >= entry.expires) {
-      entry = { expires: Date.now() + 30000 };
-      entry.promise = fetch(characterUrl(id) + "&check=1", { cache: "no-store" }).then(r => r.ok).catch(() => false);
-      sheetAvailability.set(id, entry);
-      entry.promise.then(available => {
-        entry.available = available;
-        if (button.dataset.steamId === id) {
-          button.disabled = !available;
-          button.title = t(available ? "Open character sheet" : "Character sheet unavailable");
-          button.setAttribute("aria-label", button.title + " — " + name);
-        }
-      });
-    }
-    if (entry.available !== undefined) button.disabled = !entry.available;
-  }
-  function createSheetButton() {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "dot";
-    button.disabled = true;
-    button.onclick = e => {
-      e.stopPropagation();
-      const id = button.dataset.steamId;
-      if (!id || button.disabled) return;
-      characterLoading.hidden = false;
-      characterFrame.hidden = true;
-      characterDialog.showModal();
-      characterFrame.src = characterUrl(id);
-    };
-    return button;
-  }
   const MOVABLE = ["pois"];
   const readPos = id => { try { return JSON.parse(localStorage.getItem("livemap.pos." + id) || "null"); } catch { return null; } };
   const writePos = (id, p) => { try { if (p) localStorage.setItem("livemap.pos." + id, JSON.stringify(p)); else localStorage.removeItem("livemap.pos." + id); } catch {} };
@@ -2308,10 +2235,12 @@
         li.className = "offline";
         li.innerHTML = '<span class="name"></span><span class="offline-status">offline</span>';
         li.querySelector(".name").textContent = name;
-        li.prepend(createSheetButton());
+        const dot = document.createElement("span");
+        dot.className = "dot";
+        dot.setAttribute("aria-hidden", "true");
+        li.prepend(dot);
         offlineRows.set(name, li);
       }
-      updateSheetButton(li.querySelector("button.dot"), name, state);
       list.appendChild(li);
     }
   }
@@ -2378,7 +2307,10 @@
       if (!row) {
         const li = document.createElement("li");
         li.innerHTML = '<span class="name"></span><span class="deaths"></span><span class="coords"></span>';
-        li.prepend(createSheetButton());
+        const dot = document.createElement("span");
+        dot.className = "dot";
+        dot.setAttribute("aria-hidden", "true");
+        li.prepend(dot);
         li.title = t("Click to follow, click again to stop");
         li.querySelector(".dot").style.background = color;
         list.appendChild(li);
@@ -2387,7 +2319,6 @@
       }
       if (row.name !== name) { row.li.querySelector(".name").textContent = name; row.name = name; }
       if (row.coords !== coords) { row.li.querySelector(".coords").textContent = coords; row.coords = coords; }
-      updateSheetButton(row.li.querySelector("button.dot"), name, state);
       list.appendChild(row.li);
       const dead = deathsOf(name), deathsKey = dead ? dead.count + "|" + dead.title : "";
       if (row.deaths !== deathsKey) {

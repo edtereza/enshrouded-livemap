@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.28)
-project(enshrouded_livemap VERSION 1.13.3 LANGUAGES CXX ASM_MASM RC)
+project(enshrouded_livemap VERSION 1.13.4 LANGUAGES CXX ASM_MASM RC)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -19,13 +19,6 @@ FetchContent_Declare(
     GIT_TAG v0.7.0
 )
 FetchContent_MakeAvailable(safetyhook)
-set(ZLIB_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
-FetchContent_Declare(zlib
-    GIT_REPOSITORY https://github.com/madler/zlib.git
-    GIT_TAG v1.3.1
-    EXCLUDE_FROM_ALL
-)
-FetchContent_MakeAvailable(zlib)
 
 add_library(livemap_core STATIC src/scan.cpp src/finds.cpp src/link.cpp src/text.cpp src/bases.cpp src/a2s.cpp src/discovered.cpp src/explored.cpp
     src/memory.cpp src/names.cpp src/deaths.cpp src/objects.cpp src/interaction.cpp)
@@ -49,7 +42,7 @@ add_library(iphlpapi SHARED ${LIVEMAP_SOURCES} src/proxy.cpp src/proxy_stubs.asm
 add_library(livemap SHARED ${LIVEMAP_SOURCES} src/shroudtopia.cpp)
 target_compile_definitions(livemap PRIVATE LIVEMAP_SHROUDTOPIA)
 foreach(target iphlpapi livemap)
-    target_link_libraries(${target} PRIVATE livemap_core safetyhook::safetyhook zlibstatic ws2_32 bcrypt winhttp)
+    target_link_libraries(${target} PRIVATE livemap_core safetyhook::safetyhook ws2_32 bcrypt winhttp)
     target_compile_definitions(${target} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE _CRT_SECURE_NO_WARNINGS LIVEMAP_VERSION="${PROJECT_VERSION}")
     target_compile_options(${target} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/W4 /permissive->)
 endforeach()
@@ -73,10 +66,6 @@ add_test(NAME scene_player COMMAND scene_player_test)
 add_executable(livemap_selftest tools/selftest.cpp)
 target_link_libraries(livemap_selftest PRIVATE livemap_core)
 target_compile_definitions(livemap_selftest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
-
-add_executable(guardian_assets_test tests/guardian_assets_test.cpp)
-target_include_directories(guardian_assets_test PRIVATE src)
-add_test(NAME guardian_assets COMMAND guardian_assets_test)
 
 add_executable(shroudtopia_test tests/shroudtopia_test.cpp)
 target_compile_definitions(shroudtopia_test PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX

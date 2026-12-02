@@ -25,12 +25,9 @@ public:
     uint64_t version();
     size_t players();
     std::vector<std::string> names();
-    void set_steam_id(const std::string& name, const std::string& steam_id);
-    std::string steam_id(const std::string& name);
 
 private:
     struct Player {
-        std::string steam_id;
         std::vector<uint32_t> keys;  // sorted
         int64_t at = 0;              // unix time of the last change
         bool online = false;

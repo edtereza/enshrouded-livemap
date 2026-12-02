@@ -161,7 +161,7 @@ DWORD WINAPI start(LPVOID) {
     std::wstring dir = exe_dir();
     livemap::Config config = livemap::load_config(dir);
     livemap::log_open(dir, config.log);
-    // Boot banner, matching Guardian's figlet "slant" presentation.
+    // Boot banner in figlet "slant" style.
     const std::string signature = std::string("Enshrouded Live Map v") + kVersion +
         " | github.com/edtereza/enshrouded-livemap";
     livemap::console({
@@ -299,8 +299,6 @@ DWORD WINAPI start(LPVOID) {
         }
     }
     history.set_online({});
-    const std::wstring accounts_path = dir + L"\\livemap\\player-accounts.json";
-    if (read_file(accounts_path, text)) livemap::world::load_player_accounts(text);
     if (!livemap::web::start(config, dir, error)) {
         livemap::log("%s; no live map", error.c_str());
         livemap::console({"Livemap HTTP startup failed: " + error});
@@ -317,15 +315,7 @@ DWORD WINAPI start(LPVOID) {
         livemap::install_announce(base, [port] { return livemap::link::chat_line(current_link(), port); });
     }
     uint64_t last_diag = 0;
-    uint64_t last_guardian_read = 0;
     for (;;) {
-        const uint64_t guardian_now = GetTickCount64();
-        if (last_guardian_read == 0 || guardian_now - last_guardian_read >= 2'000) {
-            last_guardian_read = guardian_now;
-            if (read_file(dir + L"\\guardian\\events.jsonl", text) ||
-                read_file(dir + L"\\guardiao-dados\\registro.jsonl", text))
-                livemap::world::load_guardian_sessions(text);
-        }
         livemap::world::refresh_players();
         if (history.version() != players_saved) {
             const uint64_t version = history.version();

@@ -3,7 +3,6 @@
 #include <windows.h>
 
 #include <array>
-#include <charconv>
 #include <atomic>
 #include <cstdio>
 #include <cmath>
@@ -78,7 +77,6 @@ std::atomic<bool> g_objects_on{false};
 uint64_t g_objects_ms = 0;  // game thread only
 discovered::Store g_discovered;
 discovered::Store g_player_history;
-std::map<uint32_t, std::string> g_guardian_sessions;  // updated and read on the polling thread
 explored::Store g_explored;
 std::atomic<bool> g_discovered_off{false};  // layout not recognised once: stop looking
 std::atomic<bool> g_legacy_knowledge{true};
@@ -784,9 +782,6 @@ void refresh_players() {
         if (!name.empty()) {
             online.push_back(name);
             g_player_history.update(name, {}, unix_now());
-            const auto session = g_guardian_sessions.find(handle);
-            if (session != g_guardian_sessions.end())
-                g_player_history.set_steam_id(name, session->second);
         }
         {
             std::lock_guard lock(g_names_mutex);
@@ -817,40 +812,6 @@ void set_flame_level(int level) {
 }
 
 discovered::Store& player_history() { return g_player_history; }
-
-void load_player_accounts(const std::string& json) {
-    for (const auto& name : g_player_history.names()) {
-        const std::string account = text::json_string_member(json, name);
-        if (g_player_history.steam_id(name).empty()) g_player_history.set_steam_id(name, account);
-    }
-}
-
-void load_guardian_sessions(const std::string& jsonl) {
-    std::map<uint32_t, std::string> sessions;
-    size_t start = 0;
-    while (start < jsonl.size()) {
-        const size_t end = jsonl.find('\n', start);
-        // Ignore an incomplete final record while Guardian is appending it.
-        if (end == std::string::npos) break;
-        const std::string line = jsonl.substr(start, end - start);
-        start = end + 1;
-        const std::string kind = text::json_string_member(line, "kind");
-        if (kind != "session" && kind != "sessao") continue;
-        const std::string steam_id = text::json_string_member(line, "steamid");
-        if (steam_id.empty() || steam_id.size() > 20 ||
-            steam_id.find_first_not_of("0123456789") != std::string::npos) continue;
-        size_t field = line.find("\"handle\"");
-        if (field == std::string::npos) continue;
-        field = line.find(':', field);
-        if (field == std::string::npos) continue;
-        field = line.find_first_not_of(" \t", field + 1);
-        if (field == std::string::npos) continue;
-        uint32_t handle = 0;
-        const auto result = std::from_chars(line.data() + field, line.data() + line.size(), handle);
-        if (result.ec == std::errc{} && handle != 0) sessions[handle] = steam_id;
-    }
-    g_guardian_sessions = std::move(sessions);
-}
 
 std::string snapshot_json() {
     const uint64_t now = GetTickCount64();

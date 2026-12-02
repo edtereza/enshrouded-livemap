@@ -93,3 +93,30 @@ test('legacy tombstone payloads do not create map categories or markers', () => 
   assert.equal(data.categories.length, 0);
   assert.equal(data.pois.length, 0);
 });
+
+test('offline player indicators render without character-report actions or requests', () => {
+  const start = html.indexOf('  function renderOfflinePlayers(');
+  const end = html.indexOf('\n  }', start);
+  const rows = new Map();
+  function element(tag) {
+    return {
+      tag, children: [], attributes: {}, name: {textContent: ''},
+      prepend(child) { this.children.unshift(child); },
+      setAttribute(name, value) { this.attributes[name] = value; },
+      querySelector(selector) { return selector === '.name' ? this.name : null; },
+      remove() {},
+    };
+  }
+  const state = {offlineRows: rows, document: {createElement: element}, fetch: () => assert.fail('Unexpected request')};
+  vm.createContext(state);
+  vm.runInContext(html.slice(start, end + 4), state);
+  const list = {children: [], appendChild(child) { this.children.push(child); }};
+  state.renderOfflinePlayers(['Alice'], list, {playerHistory: {players: {Alice: {steamId: '76561199244298543'}}}});
+  assert.equal(list.children.length, 1);
+  const row = list.children[0];
+  assert.equal(row.name.textContent, 'Alice');
+  assert.equal(row.children[0].tag, 'span');
+  assert.equal(row.children[0].className, 'dot');
+  assert.equal(row.children[0].attributes['aria-hidden'], 'true');
+  assert.equal(row.children[0].onclick, undefined);
+});

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.13.4 (2026-12-02)
+
+- Remove character-sheet dialogs, player-indicator actions, report endpoints and shared report assets.
+- Remove Guardian log polling and SteamID association/import code. Player history and map data now come exclusively from Livemap and the game.
+- Update documentation and banner to remove the integration. Existing player histories remain readable; legacy SteamID fields are ignored.
+
 ## 1.13.3 (2026-12-01)
 
 - Remove player tombstone markers, their configuration, collection and persistence. Existing object files remain readable; legacy tombstone entries are ignored.
